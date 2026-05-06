@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>校园快递代拿</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f3f4f6; }
+        .page { display: none; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .size-card { transition: all 0.2s; border: 2px solid transparent; }
+        .size-card.selected { border-color: #10b981; background: #ecfdf5; transform: scale(1.02); }
+        .btn-primary { background: linear-gradient(135deg, #10b981, #059669); }
+        .btn-secondary { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .order-card { transition: all 0.2s; }
+        .order-card:active { transform: scale(0.98); }
+        .badge-pending { background: #fef3c7; color: #92400e; }
+        .badge-claimed { background: #dbeafe; color: #1e40af; }
+        .badge-done { background: #d1fae5; color: #065f46; }
+        input, select, textarea { -webkit-appearance: none; appearance: none; }
+        .nav-active { color: #10b981 !important; }
+        .toast {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8); color: white; padding: 12px 24px;
+            border-radius: 8px; z-index: 100; display: none; font-size: 14px;
+        }
+        .modal {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5); z-index: 60; display: none;
+            justify-content: center; align-items: center;
+        }
+        .modal-content {
+            background: white; border-radius: 16px; padding: 20px;
+            width: 90%; max-width: 400px; max-height: 80vh; overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen pb-20">
+
+    <!-- Toast 提示 -->
+    <div id="toast" class="toast"></div>
+
+    <!-- 底部导航 -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t flex justify-around py-2 z-50 text-xs">
+        <button onclick="showPage('home')" class="flex flex-col items-center p-2 text-gray-500 hover:text-green-600 nav-active" id="nav-home">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+            首页
+        </button>
+        <button onclick="showPage('publish')" class="flex flex-col items-center p-2 text-gray-500 hover:text-green-600" id="nav-publish">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+            发单
+        </button>
+        <button onclick="showPage('hall')" class="flex flex-col items-center p-2 text-gray-500 hover:text-green-600" id="nav-hall">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            接单大厅
+        </button>
+        <button onclick="showPage('orders')" class="flex flex-col items-center p-2 text-gray-500 hover:text-green-600" id="nav-orders">
+            <svg class="w-6 h-6 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            我的
+        </button>
+    </nav>
+
+    <!-- 首页 -->
+    <div id="page-home" class="page active p-4">
+        <div class="bg-gradient-to-br from-green-500 to-teal-600 rounded-2xl p-8 text-white text-center mb-6 shadow-lg">
+            <h1 class="text-3xl font-bold mb-2">校园快递代拿</h1>
+            <p class="opacity-90">让取件更轻松</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <button onclick="showPage('publish')" class="btn-primary text-white rounded-xl p-6 text-center shadow-lg transform active:scale-95 transition">
+                <div class="text-4xl mb-2">📦</div>
+                <div class="font-bold text-lg">我要发单</div>
+                <div class="text-sm opacity-90 mt-1">发布代取需求</div>
+            </button>
+            <button onclick="showPage('hall')" class="btn-secondary text-white rounded-xl p-6 text-center shadow-lg transform active:scale-95 transition">
+                <div class="text-4xl mb-2">🛵</div>
+                <div class="font-bold text-lg">我要接单</div>
+                <div class="text-sm opacity-90 mt-1">抢单赚钱</div>
+            </button>
+        </div>
+
+        <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+            <h3 class="font-bold text-gray-800 mb-4 text-center">统一收费标准</h3>
+            <div class="space-y-3">
+                <div class="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                        <span>小件（文件、小包裹）</span>
+                    </div>
+                    <span class="font-bold text-green-600 text-xl">1元</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+                        <span>中件（鞋盒、小电器）</span>
+                    </div>
+                    <span class="font-bold text-blue-600 text-xl">2元</span>
+                </div>
+                <div class="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
+                    <div class="flex items-center gap-3">
+                        <div class="w-3 h-3 rounded-full bg-purple-500"></div>
+                        <span>大件（行李箱、大包裹）</span>
+                    </div>
+                    <span class="font-bold text-purple-600 text-xl">3元</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-5 shadow-sm">
+            <h3 class="font-bold text-gray-800 mb-3">今日订单动态</h3>
+            <div id="home-stats" class="grid grid-cols-3 gap-3 text-center">
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="text-2xl font-bold text-green-600" id="stat-pending">0</div>
+                    <div class="text-xs text-gray-500">待接单</div>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="text-2xl font-bold text-blue-600" id="stat-claimed">0</div>
+                    <div class="text-xs text-gray-500">配送中</div>
+                </div>
+                <div class="p-3 bg-gray-50 rounded-lg">
+                    <div class="text-2xl font-bold text-gray-600" id="stat-done">0</div>
+                    <div class="text-xs text-gray-500">已完成</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 发单页面 -->
+    <div id="page-publish" class="page p-4">
+        <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+            <h2 class="text-xl font-bold text-gray-800 mb-4">发布代取订单</h2>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">快递单号</label>
+                <input type="text" id="tracking-number" placeholder="请输入快递单号后4位或完整单号" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent outline-none">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">取件地址</label>
+                <select id="pickup-location" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none bg-white">
+                    <option value="">请选择快递点</option>
+                    <option value="菜鸟驿站">菜鸟驿站（东区）</option>
+                    <option value="菜鸟驿站西区">菜鸟驿站（西区）</option>
+                    <option value="京东快递点">京东快递点</option>
+                    <option value="顺丰快递点">顺丰快递点</option>
+                    <option value="中通快递点">中通快递点</option>
+                    <option value="申通快递点">申通快递点</option>
+                    <option value="韵达快递点">韵达快递点</option>
+                    <option value="近邻宝">近邻宝</option>
+                </select>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">送达地址</label>
+                <input type="text" id="delivery-location" placeholder="例如：3号楼 205宿舍" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">物品大小</label>
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="size-card p-3 rounded-lg border text-center cursor-pointer" onclick="selectSize(this, 'small', 1)">
+                        <div class="text-2xl mb-1">📄</div>
+                        <div class="font-medium text-sm">小件</div>
+                        <div class="text-xs text-gray-500">1元</div>
+                    </div>
+                    <div class="size-card p-3 rounded-lg border text-center cursor-pointer" onclick="selectSize(this, 'medium', 2)">
+                        <div class="text-2xl mb-1">📦</div>
+                        <div class="font-medium text-sm">中件</div>
+                        <div class="text-xs text-gray-500">2元</div>
+                    </div>
+                    <div class="size-card p-3 rounded-lg border text-center cursor-pointer" onclick="selectSize(this, 'large', 3)">
+                        <div class="text-2xl mb-1">🧳</div>
+                        <div class="font-medium text-sm">大件</div>
+                        <div class="text-xs text-gray-500">3元</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">取件码</label>
+                <input type="text" id="pickup-code" placeholder="请输入取件码（如：3-2-1056）" 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">备注信息</label>
+                <textarea id="remark" rows="2" placeholder="如有特殊要求请在此说明..." 
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none resize-none"></textarea>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 mb-2">联系电话</label>
+                <input type="tel" id="contact-phone" placeholder="请输入手机号" maxlength="11"
+                    class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 outline-none">
+            </div>
+
+            <div class="bg-gray-50 rounded-lg p-4 mb-4 flex justify-between items-center">
+                <span class="text-gray-700">代取费用</span>
+                <span class="text-2xl font-bold text-green-600">¥<span id="price-display">0</span></span>
+            </div>
+
+            <button onclick="submitOrder()" class="w-full btn-primary text-white py-3 rounded-xl font-bold shadow-lg active:scale-95 transition">
+                确认发布
+            </button>
+        </div>
+    </div>
+
+    <!-- 接单大厅 -->
+    <div id="page-hall" class="page p-4">
+        <div class="bg-white rounded-xl p-4 shadow-sm mb-4 sticky top-0 z-10">
+            <div class="flex gap-2 overflow-x-auto pb-2">
+                <button onclick="filterHall('all')" class="px-4 py-2 bg-green-500 text-white rounded-full text-sm whitespace-nowrap" id="filter-all">全部</button>
+                <button onclick="filterHall('small')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap" id="filter-small">小件</button>
+                <button onclick="filterHall('medium')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap" id="filter-medium">中件</button>
+                <button onclick="filterHall('large')" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-full text-sm whitespace-nowrap" id="filter-large">大件</button>
+            </div>
+        </div>
+        <div id="hall-list" class="space-y-3">
+            <!-- 动态加载 -->
+        </div>
+        <div id="hall-empty" class="hidden text-center py-12 text-gray-400">
+            <div class="text-6xl mb-4">📭</div>
+            <p>暂无待接单订单</p>
+        </div>
+    </div>
+
+    <!-- 我的订单 -->
+    <div id="page-orders" class="page p-4">
+        <div class="bg-white rounded-xl p-5 shadow-sm mb-4">
+            <div class="flex items-center gap-4 mb-4">
+                <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center text-3xl">👤</div>
+                <div>
+                    <h3 class="font-bold text-lg">我的账户</h3>
+                    <p class="text-sm text-gray-500">普通用户</p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-green-50 rounded-lg p-3 text-center">
+                    <div class="text-xl font-bold text-green-600" id="my-published">0</div>
+                    <div class="text-xs text-gray-600">我发布的</div>
+                </div>
+                <div class="bg-orange-50 rounded-lg p-3 text-center">
+                    <div class="text-xl font-bold text-orange-600" id="my-accepted">0</div>
+                    <div class="text-xs text-gray-600">我接单的</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl p-4 shadow-sm mb-4">
+            <div class="flex border-b">
+                <button onclick="switchTab('published')" class="flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-500" id="tab-published">我发布的</button>
+                <button onclick="switchTab('accepted')" class="flex-1 py-3 text-center font-medium text-gray-500" id="tab-accepted">我接单的</button>
+            </div>
+        </div>
+
+        <div id="orders-list" class="space-y-3">
+            <!-- 动态加载 -->
+        </div>
+    </div>
+
+    <!-- 订单详情弹窗 -->
+    <div id="order-modal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold">订单详情</h3>
+                <button onclick="closeModal()" class="text-gray-400 text-2xl">&times;</button>
+            </div>
+            <div id="modal-body" class="space-y-3 text-sm">
+                <!-- 动态内容 -->
+            </div>
+            <div id="modal-actions" class="mt-6 space-y-2">
+                <!-- 动态按钮 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 数据存储
+        let orders = JSON.parse(localStorage.getItem('campus_orders') || '[]');
+        let currentUser = { id: 'user_' + Date.now(), name: '用户' + Math.floor(Math.random()*1000) };
+        let selectedSize = null;
+        let currentPrice = 0;
+        let currentFilter = 'all';
+        let currentTab = 'published';
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            updateStats();
+            renderHall();
+            renderOrders();
+            
+            // 如果没有数据，添加一些示例订单
+            if (orders.length === 0) {
+                addSampleOrders();
+            }
+        });
+
+        // 添加示例数据
+        function addSampleOrders() {
+            const samples = [
+                {
+                    id: 'ord_' + Date.now(),
+                    trackingNumber: 'SF123456',
+                    pickupLocation: '顺丰快递点',
+                    deliveryLocation: '5号楼 302',
+                    size: 'small',
+                    price: 1,
+                    pickupCode: '2-1-8892',
+                    remark: '请轻拿轻放，是文件资料',
+                    contactPhone: '13800138000',
+                    status: 'pending',
+                    publisher: { id: 'other_1', name: '张同学' },
+                    createdAt: new Date(Date.now() - 3600000).toISOString()
+                },
+                {
+                    id: 'ord_' + (Date.now() + 1),
+                    trackingNumber: 'JD789012',
+                    pickupLocation: '京东快递点',
+                    deliveryLocation: '8号楼 105',
+                    size: 'medium',
+                    price: 2,
+                    pickupCode: '3-2-1056',
+                    remark: '',
+                    contactPhone: '13900139000',
+                    status: 'pending',
+                    publisher: { id: 'other_2', name: '李同学' },
+                    createdAt: new Date(Date.now() - 7200000).toISOString()
+                }
+            ];
+            orders = samples;
+            saveOrders();
+            updateStats();
+            renderHall();
+        }
+
+        // 保存到本地存储
+        function saveOrders() {
+            localStorage.setItem('campus_orders', JSON.stringify(orders));
+        }
+
+        // 页面切换
+        function showPage(pageName) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.getElementById('page-' + pageName).classList.add('active');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('nav-active'));
+            document.getElementById('nav-' + pageName).classList.add('nav-active');
+
+            if (pageName === 'hall') renderHall();
+            if (pageName === 'orders') renderOrders();
+            if (pageName === 'home') updateStats();
+        }
+
+        // 选择物品大小
+        function selectSize(element, size, price) {
+            document.querySelectorAll('.size-card').forEach(c => c.classList.remove('selected'));
+            element.classList.add('selected');
+            selectedSize = size;
+            currentPrice = price;
+            document.getElementById('price-display').textContent = price;
+        }
+
+        // 提交订单
+        function submitOrder() {
+            const trackingNumber = document.getElementById('tracking-number').value.trim();
+            const pickupLocation = document.getElementById('pickup-location').value;
+            const deliveryLocation = document.getElementById('delivery-location').value.trim();
+            const pickupCode = document.getElementById('pickup-code').value.trim();
+            const remark = document.getElementById('remark').value.trim();
+            const contactPhone = document.getElementById('contact-phone').value.trim();
+
+            if (!trackingNumber) { showToast('请输入快递单号'); return; }
+            if (!pickupLocation) { showToast('请选择取件地址'); return; }
+            if (!deliveryLocation) { showToast('请输入送达地址'); return; }
+            if (!selectedSize) { showToast('请选择物品大小'); return; }
+            if (!pickupCode) { showToast('请输入取件码'); return; }
+            if (!contactPhone || !/^1[3-9]\d{9}$/.test(contactPhone)) { 
+                showToast('请输入正确的手机号'); return; 
+            }
+
+            const order = {
+                id: 'ord_' + Date.now(),
+                trackingNumber,
+                pickupLocation,
+                deliveryLocation,
+                size: selectedSize,
+                price: currentPrice,
+                pickupCode,
+                remark,
+                contactPhone,
+                status: 'pending',
+                publisher: currentUser,
+                courier: null,
+                createdAt: new Date().toISOString(),
+                claimedAt: null,
+                completedAt: null
+            };
+
+            orders.unshift(order);
+            saveOrders();
+            
+            showToast('发布成功！');
+            
+            // 重置表单
+            document.getElementById('tracking-number').value = '';
+            document.getElementById('pickup-location').value = '';
+            document.getElementById('delivery-location').value = '';
+            document.getElementById('pickup-code').value = '';
+            document.getElementById('remark').value = '';
+            document.getElementById('contact-phone').value = '';
+            document.querySelectorAll('.size-card').forEach(c => c.classList.remove('selected'));
+            selectedSize = null;
+            currentPrice = 0;
+            document.getElementById('price-display').textContent = '0';
+
+            setTimeout(() => showPage('orders'), 1000);
+        }
+
+        // 接单大厅筛选
+        function filterHall(type) {
+            currentFilter = type;
+            document.querySelectorAll('[id^="filter-"]').forEach(b => {
+                b.classList.remove('bg-green-500', 'text-white');
+                b.classList.add('bg-gray-200', 'text-gray-700');
+            });
+            document.getElementById('filter-' + type).classList.remove('bg-gray-200', 'text-gray-700');
+            document.getElementById('filter-' + type).classList.add('bg-green-500', 'text-white');
+            renderHall();
+        }
+
+        // 渲染接单大厅
+        function renderHall() {
+            const list = document.getElementById('hall-list');
+            const empty = document.getElementById('hall-empty');
+            
+            let filtered = orders.filter(o => o.status === 'pending' && o.publisher.id !== currentUser.id);
+            if (currentFilter !== 'all') {
+                filtered = filtered.filter(o => o.size === currentFilter);
+            }
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            
+            empty.classList.add('hidden');
+            list.innerHTML = filtered.map(order => `
+                <div class="order-card bg-white rounded-xl p-4 shadow-sm" onclick="showOrderDetail('${order.id}')">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <span class="inline-block px-2 py-1 rounded text-xs font-medium ${getSizeBadgeClass(order.size)} mb-1">
+                                ${getSizeText(order.size)}
+                            </span>
+                            <h4 class="font-bold text-gray-800">${order.pickupLocation}</h4>
+                        </div>
+                        <span class="text-xl font-bold text-green-600">¥${order.price}</span>
+                    </div>
+                    <div class="text-sm text-gray-600 mb-2">
+                        <div>📍 送至：${order.deliveryLocation}</div>
+                        <div>📦 单号：${order.trackingNumber}</div>
+                    </div>
+                    <div class="flex justify-between items-center text-xs text-gray-400">
+                        <span>发布者：${order.publisher.name}</span>
+                        <span>${formatTime(order.createdAt)}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 切换订单标签
+        function switchTab(tab) {
+            currentTab = tab;
+            document.getElementById('tab-published').className = tab === 'published' 
+                ? 'flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-500'
+                : 'flex-1 py-3 text-center font-medium text-gray-500';
+            document.getElementById('tab-accepted').className = tab === 'accepted'
+                ? 'flex-1 py-3 text-center font-medium text-green-600 border-b-2 border-green-500'
+                : 'flex-1 py-3 text-center font-medium text-gray-500';
+            renderOrders();
+        }
+
+        // 渲染我的订单
+        function renderOrders() {
+            const list = document.getElementById('orders-list');
+            let filtered;
+            
+            if (currentTab === 'published') {
+                filtered = orders.filter(o => o.publisher.id === currentUser.id);
+            } else {
+                filtered = orders.filter(o => o.courier && o.courier.id === currentUser.id);
+            }
+
+            document.getElementById('my-published').textContent = orders.filter(o => o.publisher.id === currentUser.id).length;
+            document.getElementById('my-accepted').textContent = orders.filter(o => o.courier && o.courier.id === currentUser.id).length;
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="text-center py-12 text-gray-400">
+                        <div class="text-6xl mb-4">📋</div>
+                        <p>暂无${currentTab === 'published' ? '发布' : '接单'}记录</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = filtered.map(order => `
+                <div class="order-card bg-white rounded-xl p-4 shadow-sm" onclick="showOrderDetail('${order.id}')">
+                    <div class="flex justify-between items-start mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-1 rounded text-xs font-medium ${getStatusBadgeClass(order.status)}">
+                                ${getStatusText(order.status)}
+                            </span>
+                            <span class="text-xs text-gray-500">${getSizeText(order.size)} ¥${order.price}</span>
+                        </div>
+                        <span class="text-xs text-gray-400">${formatTime(order.createdAt)}</span>
+                    </div>
+                    <div class="text-sm text-gray-700 mb-1">
+                        <span class="font-medium">${order.pickupLocation}</span>
+                        <span class="text-gray-400 mx-2">→</span>
+                        <span class="font-medium">${order.deliveryLocation}</span>
+                    </div>
+                    <div class="text-xs text-gray-500">单号：${order.trackingNumber}</div>
+                </div>
+            `).join('');
+        }
+
+        // 显示订单详情
+        function showOrderDetail(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+
+            const modal = document.getElementById('order-modal');
+            const body = document.getElementById('modal-body');
+            const actions = document.getElementById('modal-actions');
+
+            const sizeMap = { small: '小件', medium: '中件', large: '大件' };
+            
+            body.innerHTML = `
+                <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span class="text-gray-600">订单状态</span>
+                    <span class="px-2 py-1 rounded text-xs font-medium ${getStatusBadgeClass(order.status)}">
+                        ${getStatusText(order.status)}
+                    </span>
+                </div>
+                <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
+                    <span class="text-gray-600">代取费用</span>
+                    <span class="text-xl font-bold text-green-600">¥${order.price}</span>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">快递单号</span>
+                        <span class="font-medium">${order.trackingNumber}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">取件地址</span>
+                        <span class="font-medium">${order.pickupLocation}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">送达地址</span>
+                        <span class="font-medium">${order.deliveryLocation}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">物品大小</span>
+                        <span class="font-medium">${sizeMap[order.size]}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">取件码</span>
+                        <span class="font-medium text-green-600">${order.pickupCode}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">联系电话</span>
+                        <span class="font-medium">${order.contactPhone}</span>
+                    </div>
+                    ${order.remark ? `
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">备注</span>
+                        <span class="font-medium text-orange-600">${order.remark}</span>
+                    </div>
+                    ` : ''}
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">发布者</span>
+                        <span class="font-medium">${order.publisher.name}</span>
+                    </div>
+                    ${order.courier ? `
+                    <div class="flex gap-2">
+                        <span class="text-gray-500 w-20">接单员</span>
+                        <span class="font-medium">${order.courier.name}</span>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+
+            actions.innerHTML = '';
+            
+            // 根据状态显示不同按钮
+            if (order.status === 'pending' && order.publisher.id !== currentUser.id) {
+                actions.innerHTML = `
+                    <button onclick="claimOrder('${order.id}')" class="w-full btn-primary text-white py-3 rounded-xl font-bold shadow-lg">
+                        立即接单
+                    </button>
+                `;
+            } else if (order.status === 'claimed' && order.courier && order.courier.id === currentUser.id) {
+                actions.innerHTML = `
+                    <button onclick="completeOrder('${order.id}')" class="w-full btn-primary text-white py-3 rounded-xl font-bold shadow-lg">
+                        确认送达
+                    </button>
+                `;
+            } else if (order.status === 'claimed' && order.publisher.id === currentUser.id) {
+                actions.innerHTML = `
+                    <div class="text-center text-sm text-gray-500 py-2">
+                        配送员 ${order.courier.name} 正在配送中...
+                    </div>
+                `;
+            } else if (order.status === 'completed') {
+                actions.innerHTML = `
+                    <div class="text-center text-sm text-gray-500 py-2">
+                        订单已完成 ✓
+                    </div>
+                `;
+            }
+
+            modal.style.display = 'flex';
+        }
+
+        // 关闭弹窗
+        function closeModal() {
+            document.getElementById('order-modal').style.display = 'none';
+        }
+
+        // 接单
+        function claimOrder(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (order && order.status === 'pending') {
+                order.status = 'claimed';
+                order.courier = currentUser;
+                order.claimedAt = new Date().toISOString();
+                saveOrders();
+                closeModal();
+                showToast('接单成功！');
+                updateStats();
+                renderHall();
+                renderOrders();
+            }
+        }
+
+        // 完成订单
+        function completeOrder(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (order && order.status === 'claimed') {
+                order.status = 'completed';
+                order.completedAt = new Date().toISOString();
+                saveOrders();
+                closeModal();
+                showToast('订单已完成！');
+                updateStats();
+                renderOrders();
+            }
+        }
+
+        // 更新统计
+        function updateStats() {
+            const pending = orders.filter(o => o.status === 'pending').length;
+            const claimed = orders.filter(o => o.status === 'claimed').length;
+            const done = orders.filter(o => o.status === 'completed').length;
+            
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('stat-claimed').textContent = claimed;
+            document.getElementById('stat-done').textContent = done;
+        }
+
+        // 工具函数
+        function getSizeBadgeClass(size) {
+            const map = { small: 'bg-green-100 text-green-700', medium: 'bg-blue-100 text-blue-700', large: 'bg-purple-100 text-purple-700' };
+            return map[size] || 'bg-gray-100 text-gray-700';
+        }
+
+        function getSizeText(size) {
+            const map = { small: '小件', medium: '中件', large: '大件' };
+            return map[size] || size;
+        }
+
+        function getStatusBadgeClass(status) {
+            const map = { pending: 'badge-pending', claimed: 'badge-claimed', completed: 'badge-done' };
+            return map[status] || 'bg-gray-100 text-gray-600';
+        }
+
+        function getStatusText(status) {
+            const map = { pending: '待接单', claimed: '配送中', completed: '已完成' };
+            return map[status] || status;
+        }
+
+        function formatTime(isoString) {
+            const date = new Date(isoString);
+            const now = new Date();
+            const diff = Math.floor((now - date) / 1000);
+            
+            if (diff < 60) return '刚刚';
+            if (diff < 3600) return Math.floor(diff / 60) + '分钟前';
+            if (diff < 86400) return Math.floor(diff / 3600) + '小时前';
+            return (date.getMonth() + 1) + '-' + date.getDate();
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2000);
+        }
+
+        // 点击弹窗外部关闭
+        document.getElementById('order-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'order-modal') closeModal();
+        });
+    </script>
+</body>
+</html>
